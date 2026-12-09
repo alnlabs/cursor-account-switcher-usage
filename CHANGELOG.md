@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- Add Marketplace search keywords for accounts, logins, usage, billing, and models.
+- Publish a new version from GitHub when it is pushed to main.
+
 ## 1.0.0
 
 First release of Cursor Account Switcher and Usage.
