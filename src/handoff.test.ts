@@ -9,3 +9,8 @@ test('in-place switch is allowed only when login links can store a saved session
   assert.equal(liveHandoffAllowed(false, 'off'), false)
   assert.equal(liveHandoffAllowed(true, 'active'), false)
 })
+
+test('current Cursor accepts a saved login when the old killswitch is gone', () => {
+  assert.equal(liveHandoffAllowed(false, undefined, false), true)
+  assert.equal(liveHandoffAllowed(false, 'active', false), true)
+})

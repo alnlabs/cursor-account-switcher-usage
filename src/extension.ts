@@ -334,6 +334,8 @@ class AccountDesk {
 
   private async canSwitchInPlace(): Promise<boolean> {
     const cursor = cursorHost()
+    const legacyControlsPresent = typeof cursor?.getSpaceXMode === 'function'
+    if (!legacyControlsPresent) return true
     if (!cursor?.checkFeatureGate) return false
     try {
       const killed = await cursor.checkFeatureGate('cursor_auth_login_link_gate_killswitch', {
@@ -522,14 +524,24 @@ async function handoffSavedLogin(auth: Record<string, string>): Promise<boolean>
 
 async function waitForLiveAccount(accountId: string): Promise<boolean> {
   const readToken = cursorHost()?.getCursorAuthToken
-  if (!readToken) return false
   const deadline = Date.now() + 8000
   while (Date.now() < deadline) {
-    try {
-      const token = await readToken()
-      if (token && accountIdFromAuth({ 'cursorAuth/accessToken': token }) === accountId) return true
-    } catch {
-      // The running login is not readable yet.
+    let hostToken: string | undefined
+    if (readToken) {
+      try {
+        hostToken = await readToken()
+      } catch {
+        hostToken = undefined
+      }
+    }
+    const tokens = [hostToken, readCurrentAuth()?.['cursorAuth/accessToken']]
+    for (const token of tokens) {
+      if (!token) continue
+      try {
+        if (accountIdFromAuth({ 'cursorAuth/accessToken': token }) === accountId) return true
+      } catch {
+        // This copy of the login is not readable yet.
+      }
     }
     await new Promise((resolve) => setTimeout(resolve, 200))
   }
