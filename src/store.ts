@@ -2,23 +2,42 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { cursorStateDbPath, readCursorAuth, writeCursorAuth } from '../scripts/cursor-db.cjs'
 import { accountIdFromAuth } from './jwt.ts'
-import { accountsFile, picksFile, secretFile, secretsDir, usageFile, usageDir } from './paths.ts'
+import { accountsFile, picksFile, secretFile, secretsDir, storeHome, usageDir, usageFile } from './paths.ts'
 import type { AccountList, AccountRecord, CurrentSession, UsageSnapshot } from './types.ts'
 
 interface SecretFile {
   auth: Record<string, string>
 }
 
+function restrict(file: string, mode: number): void {
+  try {
+    fs.chmodSync(file, mode)
+  } catch {
+    // The file is already written. A private mode is best-effort if the platform refuses chmod.
+  }
+}
+
 function ensureStore(): void {
-  fs.mkdirSync(secretsDir(), { recursive: true, mode: 0o700 })
-  fs.mkdirSync(usageDir(), { recursive: true, mode: 0o700 })
+  for (const dir of [storeHome(), secretsDir(), usageDir()]) {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    restrict(dir, 0o700)
+  }
 }
 
 function writeJson(file: string, value: unknown): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
+  const directory = path.dirname(file)
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
+  restrict(directory, 0o700)
   const temporary = `${file}.${process.pid}.tmp`
   fs.writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 })
+  restrict(temporary, 0o600)
   fs.renameSync(temporary, file)
+  restrict(file, 0o600)
+}
+
+function displayLabel(value: string | undefined, fallback: string): string {
+  const trimmed = (value ?? '').trim()
+  return (trimmed || fallback).slice(0, 80)
 }
 
 function readJson<T>(file: string): T | null {
@@ -149,7 +168,7 @@ export function saveAuthAccount(auth: Record<string, string>, label?: string): A
   )
   const record: AccountRecord = {
     id: existing?.id || id,
-    label: label?.trim() || existing?.label || email.split('@')[0] || email,
+    label: displayLabel(label, existing?.label || email.split('@')[0] || email),
     email,
     name: existing?.name || null,
     membershipType: auth['cursorAuth/stripeMembershipType'] || existing?.membershipType || null,
@@ -191,7 +210,7 @@ export function updateAccount(
   const next: AccountRecord = {
     ...existing,
     ...patch,
-    label: patch.label?.trim() || existing.label,
+    label: patch.label !== undefined ? displayLabel(patch.label, existing.label) : existing.label,
     updatedAt: new Date().toISOString(),
   }
   writeAccountRecords(accounts.map((account) => (account.id === accountId ? next : account)))
@@ -216,7 +235,11 @@ export interface ModelSettings {
 
 function modelNames(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()))]
+  const names = value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0 && item.length <= 160)
+  return [...new Set(names)].slice(0, 200)
 }
 
 export function readModelSettings(): ModelSettings {

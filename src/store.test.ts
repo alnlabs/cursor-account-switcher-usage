@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import fs, { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -20,6 +20,7 @@ test('saves each signed-in login and keeps secrets out of the desk list', async 
   const store = await import('./store.ts')
   const database = process.env.CURSOR_STATE_DB || ''
 
+  fs.chmodSync(home, 0o755)
   db.writeCursorAuth(database, {
     'cursorAuth/accessToken': token('auth0|user_ada'),
     'cursorAuth/refreshToken': 'refresh-ada',
@@ -32,6 +33,9 @@ test('saves each signed-in login and keeps secrets out of the desk list', async 
   assert.equal(ada.email, 'ada@example.com')
   assert.equal(ada.label, 'Ada')
   assert.equal(ada.membershipType, 'pro')
+  assert.equal(fs.statSync(home).mode & 0o777, 0o700)
+  assert.equal(fs.statSync(path.join(home, 'secrets', `${ada.id}.json`)).mode & 0o777, 0o600)
+  assert.equal(fs.statSync(path.join(home, 'accounts.json')).mode & 0o777, 0o600)
 
   db.writeCursorAuth(
     database,

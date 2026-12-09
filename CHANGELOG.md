@@ -1,0 +1,10 @@
+# Changelog
+
+## 1.0.0
+
+First release of Cursor Account Switcher and Usage.
+
+- Save your own Cursor logins on this machine and switch between them from one editor tab.
+- See the plan period, included usage, and models for the account you are using. Other saved accounts stay as small cards with their usage.
+- Choose models automatically, by hand, or from a short set of questions about the work.
+- The dashboard opens from the status bar. Switching keeps Cursor open.

@@ -13,7 +13,9 @@ export function rememberKeychain(auth: Record<string, string>): void {
   ]
   for (const [service, secret] of items) {
     if (!secret) continue
-    spawnSync('security', ['add-generic-password', '-U', '-s', service, '-a', 'cursor-user', '-w', secret], {
+    // -w with no value reads the password from stdin, so it never appears in the process list.
+    spawnSync('security', ['add-generic-password', '-U', '-s', service, '-a', 'cursor-user', '-w'], {
+      input: secret,
       encoding: 'utf8',
       timeout: 10000,
     })
@@ -36,12 +38,23 @@ export function beginSwitch(accountId: string, mode: SwitchMode, helperPath: str
   }
   rememberNodeBinary(nodeBinary)
   fs.mkdirSync(storeHome(), { recursive: true, mode: 0o700 })
+  try {
+    fs.chmodSync(storeHome(), 0o700)
+  } catch {
+    // The store directory already exists. A private mode is best-effort.
+  }
   fs.rmSync(switchReadyFile(), { force: true })
+  const pending = pendingSwitchFile()
   fs.writeFileSync(
-    pendingSwitchFile(),
+    pending,
     `${JSON.stringify({ accountId, mode, startedAt: new Date().toISOString() }, null, 2)}\n`,
     { mode: 0o600 },
   )
+  try {
+    fs.chmodSync(pending, 0o600)
+  } catch {
+    // The pending switch file is already written.
+  }
 
   const child = spawn(nodeBinary, [helperPath], {
     detached: true,

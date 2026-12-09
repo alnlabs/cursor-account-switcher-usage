@@ -1,0 +1,16 @@
+.git/**
+.github/**
+.gitignore
+.vscode/**
+src/**
+scripts/**
+node_modules/**
+**/*.map
+**/*.ts
+esbuild.mjs
+tsconfig.json
+package-lock.json
+*.vsix
+**/.DS_Store
+**/*.log
+.vite/**

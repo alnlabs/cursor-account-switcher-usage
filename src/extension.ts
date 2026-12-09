@@ -20,7 +20,7 @@ import {
   updateAccount,
   writeModelSettings,
 } from './store.ts'
-import type { AccountView, DeskState, UsageSnapshot } from './types.ts'
+import type { AccountView, DeskAccount, DeskState, UsageSnapshot } from './types.ts'
 import { inspectUsage, profileForAccessToken, refreshAllUsage, refreshUsage } from './usage.ts'
 
 class AccountDesk {
@@ -49,13 +49,36 @@ class AccountDesk {
   }
 
   publish(): void {
-    const state = this.snapshot()
+    let state: DeskState
+    try {
+      state = this.snapshot()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The account desk could not be read.'
+      this.statusBar.text = '$(error) Account desk'
+      this.statusBar.tooltip = message
+      this.statusBar.show()
+      return
+    }
     this.statusBar.text = state.currentEmail ? `$(pass-filled) Using ${state.currentEmail}` : '$(account) Not signed in'
     this.statusBar.tooltip = state.currentEmail
       ? `Using ${state.currentEmail}. Open the account dashboard.`
       : 'Open the Cursor account dashboard'
     this.statusBar.show()
     for (const sink of this.sinks) sink(state)
+  }
+
+  fail(message: string): void {
+    this.notice = message
+    this.busy = false
+    this.publish()
+    void vscode.window.showErrorMessage(message)
+  }
+
+  dispose(): void {
+    this.loginAbort?.abort()
+    this.panel?.dispose()
+    this.panel = null
+    this.panelWebview = null
   }
 
   snapshot(): DeskState {
@@ -340,13 +363,50 @@ class AccountDesk {
 
   async switchFromPalette(): Promise<void> {
     const state = this.snapshot()
-    const choices = state.accounts.filter((account) => account.saved && !account.active)
-    if (choices.length === 0) {
-      this.notice = state.currentEmail
+    const picked = await this.pickAccount(
+      state.accounts.filter((account) => account.saved && !account.active),
+      state.currentEmail ? `Switch from ${state.currentEmail}` : 'Switch Cursor account',
+      'Switch to the account you pick',
+      state.currentEmail
         ? `You are using ${state.currentEmail}. Add another account before switching.`
-        : 'Add an account before switching.'
+        : 'Add an account before switching.',
+    )
+    if (!picked) return
+    await this.switchTo(picked)
+  }
+
+  async renameFromPalette(): Promise<void> {
+    const picked = await this.pickAccount(
+      this.snapshot().accounts.filter((account) => account.saved),
+      'Rename account',
+      'Account to rename',
+      'Save an account before renaming it.',
+    )
+    if (!picked) return
+    await this.rename(picked)
+  }
+
+  async removeFromPalette(): Promise<void> {
+    const picked = await this.pickAccount(
+      this.snapshot().accounts.filter((account) => account.saved),
+      'Remove account',
+      'Account to remove from this machine',
+      'Save an account before removing it.',
+    )
+    if (!picked) return
+    await this.remove(picked)
+  }
+
+  private async pickAccount(
+    choices: DeskAccount[],
+    title: string,
+    placeHolder: string,
+    empty: string,
+  ): Promise<string | undefined> {
+    if (choices.length === 0) {
+      this.notice = empty
       this.publish()
-      void vscode.window.showInformationMessage(this.notice)
+      void vscode.window.showInformationMessage(empty)
       return
     }
     const picked = await vscode.window.showQuickPick(
@@ -356,13 +416,9 @@ class AccountDesk {
         detail: `${account.plan} · ${account.periodStart} – ${account.periodEnd} · ${account.totalLabel} included`,
         accountId: account.id,
       })),
-      {
-        title: state.currentEmail ? `Switch from ${state.currentEmail}` : 'Switch Cursor account',
-        placeHolder: 'Switch to the account you pick',
-      },
+      { title, placeHolder },
     )
-    if (!picked) return
-    await this.switchTo(picked.accountId)
+    return picked?.accountId
   }
 
   async remove(accountId: string): Promise<void> {
@@ -414,12 +470,24 @@ class AccountDesk {
 
 export function activate(context: vscode.ExtensionContext): void {
   const desk = new AccountDesk(context)
+  const run = (work: () => Promise<void> | void): (() => void) => {
+    return () => {
+      void Promise.resolve()
+        .then(work)
+        .catch((error: unknown) => {
+          desk.fail(error instanceof Error ? error.message : 'Something went wrong.')
+        })
+    }
+  }
   context.subscriptions.push(
     vscode.commands.registerCommand('cursorAccounts.open', () => desk.show()),
-    vscode.commands.registerCommand('cursorAccounts.add', () => desk.handle('add')),
-    vscode.commands.registerCommand('cursorAccounts.save', () => desk.handle('save')),
-    vscode.commands.registerCommand('cursorAccounts.switch', () => desk.switchFromPalette()),
-    vscode.commands.registerCommand('cursorAccounts.refresh', () => desk.handle('refresh')),
+    vscode.commands.registerCommand('cursorAccounts.add', run(() => desk.handle('add'))),
+    vscode.commands.registerCommand('cursorAccounts.save', run(() => desk.handle('save'))),
+    vscode.commands.registerCommand('cursorAccounts.switch', run(() => desk.switchFromPalette())),
+    vscode.commands.registerCommand('cursorAccounts.rename', run(() => desk.renameFromPalette())),
+    vscode.commands.registerCommand('cursorAccounts.remove', run(() => desk.removeFromPalette())),
+    vscode.commands.registerCommand('cursorAccounts.refresh', run(() => desk.handle('refresh'))),
+    { dispose: () => desk.dispose() },
   )
   desk.publish()
   desk.startLoad()

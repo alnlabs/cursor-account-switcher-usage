@@ -7,11 +7,12 @@ const ctx = await esbuild.context({
   entryPoints: ['src/extension.ts'],
   bundle: true,
   platform: 'node',
-  target: 'node18',
+  target: 'node22',
   outfile: 'dist/extension.cjs',
   external: ['vscode'],
   format: 'cjs',
-  sourcemap: true,
+  sourcemap: watch,
+  minify: !watch,
   logLevel: 'info',
   plugins: [
     {

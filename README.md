@@ -1,20 +1,30 @@
 # Cursor Account Switcher and Usage
 
-One Cursor extension for saving your own accounts, switching between them, and seeing every account's plan period and usage together.
+Save your own Cursor logins, switch between them, and see each plan period, usage, and models in one tab.
 
-The desk opens as an editor tab inside Cursor. There is no second app.
+The desk is an editor tab inside Cursor. There is no second app. This project is not affiliated with Cursor. It reads the login Cursor already stored for you and does not change machine ids.
 
-## What it does
+## Install a release
 
-- **Save current account** stores the Cursor login that is already signed in on this machine.
-- **Account desk** shows the account you are using with its plan period, included usage, daily spend, and monthly totals. Other saved accounts stay as small cards.
-- **Switch** applies that saved login in the background and refreshes the desk. Cursor stays open. Chats and settings stay. Only the `cursorAuth` login keys change.
+```bash
+npm install
+npm run package
+```
 
-Logins are stored on this machine at `~/.cursor-account-switcher`. Tokens are not shown in the desk.
+That runs the tests, typechecks, builds a minified bundle, and writes `cursor-account-switcher-1.0.0.vsix`. In Cursor, run **Extensions: Install from VSIX** and choose that file. Reload when Cursor asks.
 
-This project is not affiliated with Cursor. It reads the same local login Cursor already stored for you. It does not change machine ids.
+Open the dashboard from the status bar (`Using you@example.com`). It does not open on its own.
 
 ## Use it
+
+- **Save current account** stores the Cursor login that is already signed in on this machine.
+- **Add account** confirms a browser login and stores that session. The account you are using now stays signed in.
+- **Account desk** shows the account you are using with its plan period, included usage, and models. Other saved accounts stay as small cards with their usage.
+- **Switch** applies that saved login in the background and refreshes the desk. Cursor stays open. Chats and settings stay. Only the `cursorAuth` login keys change. If Cursor refuses the handoff, the notice says the current login was kept.
+
+Logins are stored on this machine at `~/.cursor-account-switcher`. The directory is private to your user, and the login files are readable only by your user. Tokens are not shown in the desk.
+
+## Develop
 
 ```bash
 npm install
@@ -23,16 +33,10 @@ npm run build
 npm run install-extension
 ```
 
-Reload Cursor after installing. The dashboard opens as an editor tab. Click the status-bar account to open it again. The account in use is the top card. Each other account has **Switch to this account**.
-
-Choose **Add account** to confirm a browser login. The desk stores that session and leaves the account you are using now signed in. After that, switch from the desk.
-
-Switching updates the login in the background and refreshes the desk.
-
-## Develop
+`install-extension` links this folder into Cursor's extensions directory and removes older links of this extension. Reload Cursor after installing or rebuilding, then open the tab from the status bar.
 
 ```bash
 npm run watch
 ```
 
-Reload the extension window after a rebuild.
+`watch` keeps a source map and does not minify. `npm run build` is the release bundle.
