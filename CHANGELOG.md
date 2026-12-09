@@ -3,6 +3,7 @@
 ## 1.0.2
 
 - Switch applies a saved login on current Cursor. The old login-link check no longer blocks it.
+- A later push to main raises the patch version when that version is already published.
 
 ## 1.0.1
 

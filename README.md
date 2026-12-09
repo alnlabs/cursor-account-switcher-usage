@@ -11,7 +11,7 @@ npm install
 npm run package
 ```
 
-That runs the tests, typechecks, builds a minified bundle, and writes `cursor-account-switcher-usage-1.0.2.vsix`. In Cursor, run **Extensions: Install from VSIX** and choose that file. Reload when Cursor asks.
+That runs the tests, typechecks, builds a minified bundle, and writes a `.vsix` using the version in `package.json`. In Cursor, run **Extensions: Install from VSIX** and choose that file. Reload when Cursor asks.
 
 Open the dashboard from the status bar (`Using you@example.com`). It does not open on its own.
 
