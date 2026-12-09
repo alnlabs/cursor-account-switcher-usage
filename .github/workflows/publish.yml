@@ -32,57 +32,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-      - name: Raise the patch version when it is already published
+      - name: Raise the version when it is already published
         env:
           EXTENSION_ID: alnlabs.cursor-account-switcher-usage
-        run: |
-          set -euo pipefail
-          node <<'NODE'
-          const { execFileSync } = require('node:child_process')
-          const fs = require('node:fs')
-
-          const extensionId = process.env.EXTENSION_ID
-          const response = execFileSync('curl', [
-            '-fsS',
-            'https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery?api-version=3.0-preview.1',
-            '-H',
-            'Content-Type: application/json',
-            '-H',
-            'Accept: application/json;api-version=3.0-preview.1',
-            '-d',
-            JSON.stringify({
-              filters: [{ criteria: [{ filterType: 7, value: extensionId }], pageNumber: 1, pageSize: 1 }],
-              flags: 914,
-            }),
-          ])
-          const published = JSON.parse(response.toString()).results?.[0]?.extensions?.[0]?.versions?.map((item) => item.version) ?? []
-          const current = require('./package.json').version
-          const rank = (version) => version.split('.').map((part) => Number(part) || 0)
-          const compare = (left, right) => {
-            const a = rank(left)
-            const b = rank(right)
-            const length = Math.max(a.length, b.length)
-            for (let index = 0; index < length; index += 1) {
-              const diff = (a[index] || 0) - (b[index] || 0)
-              if (diff !== 0) return diff
-            }
-            return 0
-          }
-          if (!published.includes(current)) {
-            console.log(`Version ${current} is not on the Marketplace yet.`)
-            process.exit(0)
-          }
-          const latest = published.reduce((best, version) => (compare(version, best) > 0 ? version : best), current)
-          const parts = rank(latest)
-          const next = `${parts[0] || 0}.${parts[1] || 0}.${(parts[2] || 0) + 1}`
-          execFileSync('npm', ['version', next, '--no-git-tag-version'], { stdio: 'inherit' })
-          const changelog = fs.readFileSync('CHANGELOG.md', 'utf8')
-          const entry = `## ${next}\n\n- Published from the latest push to main.\n\n`
-          if (!changelog.includes(`## ${next}\n`)) {
-            fs.writeFileSync('CHANGELOG.md', changelog.replace('# Changelog\n\n', `# Changelog\n\n${entry}`))
-          }
-          console.log(`Raised the version from ${current} to ${next}.`)
-          NODE
+          BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/raise-version.mjs
 
       - name: Publish a new Marketplace version
         env:
