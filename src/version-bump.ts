@@ -1,6 +1,8 @@
-const rank = { patch: 1, minor: 2, major: 3 }
+export type ReleaseLevel = 'patch' | 'minor' | 'major'
 
-export function releaseLevel(message) {
+const rank: Record<ReleaseLevel, number> = { patch: 1, minor: 2, major: 3 }
+
+export function releaseLevel(message: string): ReleaseLevel {
   const text = String(message || '')
   const subject = text.split('\n')[0]?.trim() || ''
   const breaking =
@@ -12,8 +14,8 @@ export function releaseLevel(message) {
   return 'patch'
 }
 
-export function highestReleaseLevel(messages) {
-  let best = 'patch'
+export function highestReleaseLevel(messages: readonly string[]): ReleaseLevel {
+  let best: ReleaseLevel = 'patch'
   for (const message of messages) {
     const level = releaseLevel(message)
     if (rank[level] > rank[best]) best = level
@@ -21,7 +23,7 @@ export function highestReleaseLevel(messages) {
   return best
 }
 
-export function nextVersion(version, level) {
+export function nextVersion(version: string, level: ReleaseLevel): string {
   const parts = String(version)
     .split('.')
     .map((part) => Number(part) || 0)
@@ -33,7 +35,7 @@ export function nextVersion(version, level) {
   return `${major}.${minor}.${patch + 1}`
 }
 
-export function changelogLine(level) {
+export function changelogLine(level: ReleaseLevel): string {
   if (level === 'major') return 'Major release for a breaking change.'
   if (level === 'minor') return 'Minor release for a new feature.'
   return 'Patch release for a fix or other change.'

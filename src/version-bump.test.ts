@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changelogLine, highestReleaseLevel, nextVersion, releaseLevel } from '../scripts/version-bump.mjs'
+import { changelogLine, highestReleaseLevel, nextVersion, releaseLevel } from './version-bump.ts'
 
 test('a fix or an untyped commit stays a patch', () => {
   assert.equal(releaseLevel('fix: keep the current login when the handoff fails'), 'patch')

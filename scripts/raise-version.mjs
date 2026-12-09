@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { changelogLine, highestReleaseLevel, nextVersion } from './version-bump.mjs'
+import { changelogLine, highestReleaseLevel, nextVersion } from '../src/version-bump.ts'
 
 const extensionId = process.env.EXTENSION_ID
 if (!extensionId) throw new Error('EXTENSION_ID is required.')

@@ -36,7 +36,7 @@ jobs:
         env:
           EXTENSION_ID: alnlabs.cursor-account-switcher-usage
           BEFORE_SHA: ${{ github.event.before }}
-        run: node scripts/raise-version.mjs
+        run: node --experimental-strip-types scripts/raise-version.mjs
 
       - name: Publish a new Marketplace version
         env:
