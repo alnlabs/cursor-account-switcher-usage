@@ -2,7 +2,7 @@
   "name": "cursor-account-switcher-usage",
   "displayName": "Cursor Account Switcher and Usage",
   "publisher": "alnlabs",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Save your own Cursor logins, switch between them, and see each plan period, usage, and models in one tab.",
   "license": "MIT",

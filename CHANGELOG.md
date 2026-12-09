@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- Switch applies a saved login on current Cursor. The old login-link check no longer blocks it.
+
 ## 1.0.1
 
 - Add Marketplace search keywords for accounts, logins, usage, billing, and models.
