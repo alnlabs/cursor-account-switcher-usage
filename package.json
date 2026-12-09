@@ -1,0 +1,96 @@
+{
+  "name": "cursor-account-switcher",
+  "displayName": "Cursor Account Switcher and Usage",
+  "publisher": "local",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Save your own Cursor accounts, switch between them, and see each plan period and usage in one place.",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "cursorAccounts.open",
+        "title": "Open Account Dashboard",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.add",
+        "title": "Add Account",
+        "icon": "$(add)",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.save",
+        "title": "Save Current Account",
+        "icon": "$(save)",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.switch",
+        "title": "Switch Account",
+        "icon": "$(arrow-swap)",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.rename",
+        "title": "Rename Account",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.remove",
+        "title": "Remove Account",
+        "category": "Cursor Accounts"
+      },
+      {
+        "command": "cursorAccounts.refresh",
+        "title": "Refresh Account Usage",
+        "icon": "$(refresh)",
+        "category": "Cursor Accounts"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "cursorAccounts.add",
+          "when": "activeWebviewPanelId == cursorAccounts.desk",
+          "group": "navigation@0"
+        },
+        {
+          "command": "cursorAccounts.save",
+          "when": "activeWebviewPanelId == cursorAccounts.desk",
+          "group": "navigation@1"
+        },
+        {
+          "command": "cursorAccounts.switch",
+          "when": "activeWebviewPanelId == cursorAccounts.desk",
+          "group": "navigation@2"
+        },
+        {
+          "command": "cursorAccounts.refresh",
+          "when": "activeWebviewPanelId == cursorAccounts.desk",
+          "group": "navigation@3"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/*.test.ts",
+    "install-extension": "node scripts/install-extension.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/vscode": "^1.95.0",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3"
+  }
+}
