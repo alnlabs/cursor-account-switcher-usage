@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -42,3 +43,21 @@ jobs:
             exit 0
           fi
           npx --yes @vscode/vsce publish --no-dependencies --oidc
+
+      - name: Publish to Open VSX
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${OVSX_PAT}" ]; then
+            echo "Add the Open VSX token as the OVSX_PAT repository secret."
+            exit 1
+          fi
+          version="$(node -p "require('./package.json').version")"
+          code="$(curl -s -o /dev/null -w "%{http_code}" "https://open-vsx.org/api/alnlabs/cursor-account-switcher-usage/${version}")"
+          if [ "$code" = "200" ]; then
+            echo "Version ${version} is already on Open VSX."
+            exit 0
+          fi
+          npx --yes ovsx create-namespace alnlabs || echo "Namespace alnlabs already exists."
+          npx --yes ovsx publish
