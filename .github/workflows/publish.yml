@@ -1,0 +1,44 @@
+name: Publish
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+
+      - name: Publish a new Marketplace version
+        env:
+          EXTENSION_ID: alnlabs.cursor-account-switcher-usage
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          published="$(curl -fsS "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery?api-version=3.0-preview.1" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json;api-version=3.0-preview.1" \
+            -d "{\"filters\":[{\"criteria\":[{\"filterType\":7,\"value\":\"${EXTENSION_ID}\"}],\"pageNumber\":1,\"pageSize\":1}],\"flags\":914}" \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const body=JSON.parse(s);const versions=body.results?.[0]?.extensions?.[0]?.versions??[];process.stdout.write(versions.some(item=>item.version===process.argv[1])?'yes':'no')})" \
+            "$version")"
+          if [ "$published" = "yes" ]; then
+            echo "Version ${version} is already on the Marketplace."
+            exit 0
+          fi
+          npx --yes @vscode/vsce publish --no-dependencies --oidc

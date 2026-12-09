@@ -21,7 +21,21 @@
     "vscode": "^1.95.0"
   },
   "categories": ["Other"],
-  "keywords": ["cursor", "accounts", "usage"],
+  "keywords": [
+    "cursor",
+    "account",
+    "accounts",
+    "account switcher",
+    "switch account",
+    "login",
+    "logins",
+    "usage",
+    "billing",
+    "subscription",
+    "plan",
+    "quota",
+    "models"
+  ],
   "capabilities": {
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
