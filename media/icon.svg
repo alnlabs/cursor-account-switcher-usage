@@ -1,17 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#161616"/>
-  <g fill="#F4F4F4">
-    <circle cx="36" cy="36" r="12"/>
-    <path d="M16 74c1-16 8-24 20-24s19 8 20 24z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" rx="28" fill="#101010"/>
+
+  <!-- Cursor-inspired mark -->
+  <g>
+    <path d="M64 12 L91 27.5 L91 58.5 L64 74 L37 58.5 L37 27.5 Z" fill="#FFFFFF"/>
+    <path d="M64 21 L82 31.5 L82 52 L64 62.5 L46 52 L46 31.5 Z" fill="#101010"/>
+    <path d="M64 12 L91 27.5 L64 43 L37 27.5 Z" fill="#FFFFFF"/>
+    <path d="M37 27.5 L64 43 L64 74 L37 58.5 Z" fill="#AFAFAF"/>
+    <path d="M64 43 L91 27.5 L91 58.5 L64 74 Z" fill="#777777"/>
   </g>
-  <g fill="#C6C6C6">
-    <circle cx="92" cy="36" r="12"/>
-    <path d="M72 74c1-16 8-24 20-24s19 8 20 24z"/>
-  </g>
-  <g fill="#3CBF86" stroke="#3CBF86" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M28 90h62" fill="none"/>
-    <polygon points="96,90 80,80 80,100" stroke="none"/>
-    <path d="M100 110H38" fill="none"/>
-    <polygon points="32,110 48,100 48,120" stroke="none"/>
-  </g>
+
+  <!-- Left account -->
+  <circle cx="25" cy="94" r="6" fill="#FFFFFF"/>
+  <path d="M12 117 C12 108 17 104 25 104 C33 104 38 108 38 117 Z" fill="#FFFFFF"/>
+
+  <!-- Right account -->
+  <circle cx="103" cy="94" r="6" fill="#B8B8B8"/>
+  <path d="M90 117 C90 108 95 104 103 104 C111 104 116 108 116 117 Z" fill="#B8B8B8"/>
+
+  <!-- Account switch arrows -->
+  <path d="M45 87 H83 L77 81 M83 87 L77 93" fill="none" stroke="#3CBF86" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M83 108 H45 L51 102 M45 108 L51 114" fill="none" stroke="#3CBF86" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
