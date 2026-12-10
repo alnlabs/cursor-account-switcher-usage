@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- The desk lists saved accounts by remaining included usage, warns when one nears its allowance, remembers the account last used in a folder, and keeps daily spend after the period resets.
+- Switch checks the saved login, then reloads every Cursor window. The confirm dialog says terminal commands in those windows will stop.
+
 ## 1.0.2
 
 - Switch applies a saved login on current Cursor. The old login-link check no longer blocks it.

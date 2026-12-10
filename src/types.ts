@@ -69,6 +69,8 @@ export interface UsageSnapshot {
   bonusTooltip: string | null
   membershipType: string | null
   subscriptionStatus: string | null
+  currentPeriodCents: number | null
+  previousPeriodCents: number | null
   fetchedAt: string
   error: string | null
 }
@@ -130,16 +132,6 @@ export interface AccountList {
   current: CurrentSession
 }
 
-export interface SwitchResult {
-  ok: boolean
-  accountId: string | null
-  email: string | null
-  message: string
-  finishedAt: string
-}
-
-export type SwitchMode = 'wait-for-exit' | 'quit-then-apply'
-
 export interface DeskAccount {
   id: string
   label: string
@@ -166,6 +158,9 @@ export interface DeskAccount {
   includedUsed: string
   includedLimit: string
   remainingLabel: string
+  remainingCents: number | null
+  currentSpend: string
+  previousSpend: string | null
   totalSpend: string
   bonus: string
   autoSpend: string
@@ -198,8 +193,18 @@ export interface DeskAccount {
   saved: boolean
 }
 
+export interface RoomCard {
+  id: string
+  label: string
+  email: string
+  remainingLabel: string
+  usedLabel: string
+  active: boolean
+}
+
 export interface DeskState {
   accounts: DeskAccount[]
+  room: RoomCard[]
   currentEmail: string | null
   currentPlan: string
   loggedIn: boolean

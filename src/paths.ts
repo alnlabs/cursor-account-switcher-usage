@@ -28,15 +28,3 @@ export function secretFile(accountId: string): string {
 export function usageFile(accountId: string): string {
   return path.join(usageDir(), `${accountId}.json`)
 }
-
-export function pendingSwitchFile(): string {
-  return path.join(storeHome(), 'pending-switch.json')
-}
-
-export function lastSwitchFile(): string {
-  return path.join(storeHome(), 'last-switch.json')
-}
-
-export function switchReadyFile(): string {
-  return path.join(storeHome(), 'switch-ready')
-}

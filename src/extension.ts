@@ -3,9 +3,9 @@ import * as vscode from 'vscode'
 import { receiveWebLogin } from './browser-login.ts'
 import { deskHtml } from './desk.ts'
 import { smartPick, type WorkAnswers } from './format.ts'
-import { liveHandoffAllowed } from './handoff.ts'
-import { accountIdFromAuth } from './jwt.ts'
 import { toDeskState } from './present.ts'
+import { allowanceWarnings, statusLine, warningThreshold } from './alerts.ts'
+import { folderOffer, readFolderAccount, readFolderSnooze, writeFolderAccount, writeFolderSnooze } from './folders.ts'
 import { rememberKeychain } from './switch.ts'
 import {
   captureCurrentAccount,
@@ -19,9 +19,11 @@ import {
   removeAccount,
   updateAccount,
   writeModelSettings,
+  writeSecret,
 } from './store.ts'
 import type { AccountView, DeskAccount, DeskState, UsageSnapshot } from './types.ts'
-import { inspectUsage, profileForAccessToken, refreshAllUsage, refreshUsage } from './usage.ts'
+import { ensureSavedLogin, inspectUsage, profileForAccessToken, refreshAllUsage, refreshUsage } from './usage.ts'
+import { publishReloadRequest, watchOtherWindows } from './window-reload.ts'
 
 class AccountDesk {
   private notice: string | null = null
@@ -30,6 +32,7 @@ class AccountDesk {
   private loaded = false
   private inflight: Promise<void> | null = null
   private adding = false
+  private offeringFolder = false
   private loginAbort: AbortController | null = null
   private panel: vscode.WebviewPanel | null = null
   private panelWebview: vscode.Webview | null = null
@@ -59,10 +62,9 @@ class AccountDesk {
       this.statusBar.show()
       return
     }
-    this.statusBar.text = state.currentEmail ? `$(pass-filled) Using ${state.currentEmail}` : '$(account) Not signed in'
-    this.statusBar.tooltip = state.currentEmail
-      ? `Using ${state.currentEmail}. Open the account dashboard.`
-      : 'Open the Cursor account dashboard'
+    const line = statusLine(state.currentEmail, this.usageWarnings())
+    this.statusBar.text = line.text
+    this.statusBar.tooltip = line.tooltip
     this.statusBar.show()
     for (const sink of this.sinks) sink(state)
   }
@@ -294,9 +296,10 @@ class AccountDesk {
       this.busy = false
       this.publish()
     }
+    await this.warnAllowance()
   }
 
-  async switchTo(accountId: string): Promise<void> {
+  async switchTo(accountId: string, confirmed = false): Promise<void> {
     const state = this.snapshot()
     const account = state.accounts.find((item) => item.id === accountId && item.saved)
     if (!account) throw new Error('Save that account before switching to it.')
@@ -305,62 +308,36 @@ class AccountDesk {
       this.publish()
       return
     }
-    const using = state.currentEmail ? `You are using ${state.currentEmail}. ` : ''
-    const choice = await vscode.window.showWarningMessage(
-      `${using}Switch to ${account.label} (${account.email})?`,
-      { modal: true },
-      'Switch',
-    )
-    if (choice !== 'Switch') return
+    if (!confirmed) {
+      const using = state.currentEmail ? `You are using ${state.currentEmail}. ` : ''
+      const choice = await vscode.window.showWarningMessage(
+        `${using}Switch to ${account.label} (${account.email})? Every Cursor window will reload on that account. Terminal commands in those windows will stop.`,
+        { modal: true },
+        'Switch',
+      )
+      if (choice !== 'Switch') return
+    }
+    const secret = readSecret(account.id)
+    if (!secret?.auth) throw new Error('That saved account has no login to switch to.')
     this.busy = true
-    this.notice = `Switching to ${account.email}.`
+    this.notice = `Checking the saved login for ${account.email}.`
     this.publish()
-    try {
-      const adopted = (await this.canSwitchInPlace()) && (await this.adoptInPlace(account.id))
-      if (!adopted) {
-        this.notice = 'Cursor kept the current login.'
-        return
-      }
-      await refreshAllUsage()
-      this.liveUsage = null
-      this.notice = `Using ${account.email}.`
-    } catch (error) {
-      this.notice = error instanceof Error ? error.message : 'The switch did not finish.'
-    } finally {
-      this.busy = false
-      this.publish()
+    const auth = await ensureSavedLogin(secret.auth)
+    if (
+      auth['cursorAuth/accessToken'] !== secret.auth['cursorAuth/accessToken'] ||
+      auth['cursorAuth/refreshToken'] !== secret.auth['cursorAuth/refreshToken']
+    ) {
+      writeSecret(account.id, auth)
     }
-  }
-
-  private async canSwitchInPlace(): Promise<boolean> {
-    const cursor = cursorHost()
-    const legacyControlsPresent = typeof cursor?.getSpaceXMode === 'function'
-    if (!legacyControlsPresent) return true
-    if (!cursor?.checkFeatureGate) return false
-    try {
-      const killed = await cursor.checkFeatureGate('cursor_auth_login_link_gate_killswitch', {
-        disableExposureLog: true,
-      })
-      return liveHandoffAllowed(Boolean(killed), cursor.getSpaceXMode?.())
-    } catch {
-      return false
-    }
-  }
-
-  private async adoptInPlace(accountId: string): Promise<boolean> {
-    const secret = readSecret(accountId)
-    const auth = secret?.auth
-    if (!auth?.['cursorAuth/accessToken'] || !auth['cursorAuth/refreshToken']) {
-      throw new Error('That saved account has no login to switch to.')
-    }
-    const opened = await handoffSavedLogin(auth)
-    if (!opened) return false
-    const adopted = await waitForLiveAccount(accountId)
-    if (!adopted) return false
+    this.notice = `Reloading every window as ${account.email}.`
+    this.publish()
     replaceLiveAuth(auth)
     rememberKeychain(auth)
-    noteSwitched(accountId)
-    return true
+    noteSwitched(account.id)
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+    if (folder) writeFolderAccount(folder, account.id)
+    publishReloadRequest()
+    await vscode.commands.executeCommand('workbench.action.reloadWindow')
   }
 
   async switchFromPalette(): Promise<void> {
@@ -463,6 +440,79 @@ class AccountDesk {
     }
   }
 
+  async offerFolderAccount(): Promise<void> {
+    if (this.offeringFolder) return
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? null
+    const list = listAccounts()
+    const decision = folderOffer({
+      folder,
+      rememberedId: folder ? readFolderAccount(folder) : null,
+      currentId: list.current.accountId,
+      snooze: folder ? readFolderSnooze(folder) : null,
+      savedIds: list.accounts.map((account) => account.id),
+    })
+    if (decision.kind === 'remember' && folder) {
+      writeFolderAccount(folder, decision.accountId)
+      return
+    }
+    if (decision.kind !== 'offer' || !folder) return
+    const account = list.accounts.find((item) => item.id === decision.accountId)
+    if (!account) return
+    this.offeringFolder = true
+    try {
+      const choice = await vscode.window.showWarningMessage(
+        `${account.label} (${account.email}) was the last account used in this folder. Switch to it? Every Cursor window will reload, and terminal commands in those windows will stop.`,
+        { modal: true },
+        'Switch',
+      )
+      if (choice === 'Switch') await this.switchTo(account.id, true)
+      else writeFolderSnooze(folder, { rememberedId: decision.accountId, currentId: list.current.accountId || '' })
+    } finally {
+      this.offeringFolder = false
+    }
+  }
+
+  private usageWarnings() {
+    const threshold = warningThreshold(vscode.workspace.getConfiguration('cursorAccounts').get<number>('usageWarningPercent'))
+    return allowanceWarnings(
+      listAccounts().accounts.map((account) => ({
+        id: account.id,
+        label: account.label,
+        email: account.email,
+        percent: account.usage?.totalPercentUsed ?? null,
+        active: account.active,
+        periodEnd: account.usage?.billingCycleEnd ?? null,
+        onDemandCents: account.usage?.onDemandUsedCents ?? null,
+        saved: true,
+      })),
+      threshold,
+    )
+  }
+
+  private async warnAllowance(): Promise<void> {
+    const warnings = this.usageWarnings()
+    const seen = this.context.globalState.get<string[]>('cursorAccounts.allowanceWarned') ?? []
+    const fresh = warnings.filter((warning) => !seen.includes(warning.key))
+    if (!fresh.length) return
+    await this.context.globalState.update(
+      'cursorAccounts.allowanceWarned',
+      [...seen, ...fresh.map((warning) => warning.key)].slice(-100),
+    )
+    const text = fresh
+      .map((warning) => {
+        const who = warning.active ? 'The account you are using' : warning.label
+        const spend = warning.onDemand ? ' On-demand spend has started.' : ''
+        return `${who}, ${warning.email}, has used ${Math.round(warning.percent)}% of included usage.${spend}`
+      })
+      .join(' ')
+    const other = fresh.find((warning) => !warning.active)
+    const choice = other
+      ? await vscode.window.showWarningMessage(text, 'Switch', 'Open')
+      : await vscode.window.showWarningMessage(text, 'Open')
+    if (choice === 'Switch' && other) await this.switchTo(other.id)
+    if (choice === 'Open') this.show()
+  }
+
   private find(accountId: string): AccountView {
     const account = listAccounts().accounts.find((item) => item.id === accountId)
     if (!account) throw new Error('That account is not saved.')
@@ -491,61 +541,20 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('cursorAccounts.refresh', run(() => desk.handle('refresh'))),
     { dispose: () => desk.dispose() },
   )
+  context.subscriptions.push(
+    watchOtherWindows(() => {
+      void vscode.commands.executeCommand('workbench.action.reloadWindow')
+    }),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      void desk.offerFolderAccount()
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('cursorAccounts.usageWarningPercent')) desk.publish()
+    }),
+  )
   desk.publish()
   desk.startLoad()
-}
-
-interface CursorHost {
-  checkFeatureGate?: (gate: string, options?: { disableExposureLog?: boolean }) => Promise<boolean> | boolean
-  getSpaceXMode?: () => string
-  getCursorAuthToken?: () => Promise<string | undefined> | string | undefined
-}
-
-function cursorHost(): CursorHost | undefined {
-  return (vscode as unknown as { cursor?: CursorHost }).cursor
-}
-
-async function handoffSavedLogin(auth: Record<string, string>): Promise<boolean> {
-  const accessToken = auth['cursorAuth/accessToken']
-  const refreshToken = auth['cursorAuth/refreshToken']
-  if (!accessToken || !refreshToken) return false
-  const params = new URLSearchParams({
-    route: 'login',
-    accessToken,
-    refreshToken,
-  })
-  const uri = vscode.Uri.parse(`cursor://cursorAuth?${params.toString()}`)
-  try {
-    return Boolean(await vscode.env.openExternal(uri))
-  } catch {
-    return false
-  }
-}
-
-async function waitForLiveAccount(accountId: string): Promise<boolean> {
-  const readToken = cursorHost()?.getCursorAuthToken
-  const deadline = Date.now() + 8000
-  while (Date.now() < deadline) {
-    let hostToken: string | undefined
-    if (readToken) {
-      try {
-        hostToken = await readToken()
-      } catch {
-        hostToken = undefined
-      }
-    }
-    const tokens = [hostToken, readCurrentAuth()?.['cursorAuth/accessToken']]
-    for (const token of tokens) {
-      if (!token) continue
-      try {
-        if (accountIdFromAuth({ 'cursorAuth/accessToken': token }) === accountId) return true
-      } catch {
-        // This copy of the login is not readable yet.
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 200))
-  }
-  return false
+  void desk.offerFolderAccount()
 }
 
 export function deactivate(): void {}

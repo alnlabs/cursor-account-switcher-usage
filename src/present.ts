@@ -18,6 +18,7 @@ import {
   planLabel,
   shareOfPeak,
 } from './format.ts'
+import { byRoomLeft } from './room.ts'
 import type { AccountList, AccountRecord, CatalogModel, DailyUse, DeskAccount, DeskState, ModelUse, UsageSnapshot } from './types.ts'
 import type { ModelChoice } from './format.ts'
 
@@ -239,6 +240,9 @@ function cardFrom(
     includedUsed: pending ?? formatUsdFromCents(usage?.includedSpendCents ?? null),
     includedLimit: pending ?? formatUsdFromCents(usage?.limitCents ?? null),
     remainingLabel: pending ?? formatUsdFromCents(usage?.remainingCents ?? null),
+    remainingCents: usage?.remainingCents ?? null,
+    currentSpend: pending ?? formatUsdFromCents(usage?.currentPeriodCents ?? null),
+    previousSpend: usage?.previousPeriodCents == null ? null : formatUsdFromCents(usage.previousPeriodCents),
     totalSpend: pending ?? formatUsdFromCents(usage?.totalSpendCents ?? null),
     bonus: pending ?? formatUsdFromCents(usage?.bonusSpendCents ?? null),
     autoSpend: pending ?? formatUsdFromCents(usage?.autoSpendCents ?? null),
@@ -298,6 +302,14 @@ export function toDeskState(
     )
   }
   return {
+    room: byRoomLeft(accounts).map((account) => ({
+      id: account.id,
+      label: account.label,
+      email: account.email,
+      remainingLabel: account.remainingLabel,
+      usedLabel: account.totalLabel,
+      active: account.active,
+    })),
     currentEmail: list.current.email,
     currentPlan: planLabel(extras.liveUsage?.membershipType || list.current.membershipType),
     loggedIn: list.current.loggedIn,

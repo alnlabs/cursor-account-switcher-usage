@@ -1,3 +1,4 @@
+import { recordSpend } from './history.ts'
 import { emailFromToken, sessionCookie, tokenExpired } from './jwt.ts'
 import { isAutoModelName, modelChoice, periodKind, parseCycleDate, plainText } from './format.ts'
 import {
@@ -339,6 +340,8 @@ function snapshotFrom(parsed: ParsedUsage, error: string | null): UsageSnapshot 
     membershipType: parsed.membershipType,
     subscriptionStatus: parsed.subscriptionStatus,
     daily: parsed.daily,
+    currentPeriodCents: null,
+    previousPeriodCents: null,
     fetchedAt: new Date().toISOString(),
     error,
   }
@@ -557,6 +560,68 @@ function asError(reason: unknown): Error {
   return reason instanceof Error ? reason : new Error('Cursor usage request failed.')
 }
 
+export function interpretLoginStatus(status: number | null): 'ok' | 'rejected' | 'unreachable' {
+  if (status == null) return 'unreachable'
+  if (status === 401 || status === 403) return 'rejected'
+  if (status >= 200 && status < 300) return 'ok'
+  if (status === 408 || status === 429 || status >= 500) return 'unreachable'
+  return 'rejected'
+}
+
+const expiredLogin = 'That saved login has expired. Sign in to that account and save it again.'
+const unreachableLogin = 'Cursor could not be reached to check that saved login. This window was left unchanged.'
+
+async function loginStatus(accessToken: string): Promise<number | null> {
+  try {
+    await cursorFetch('https://cursor.com/api/auth/me', accessToken)
+    return 200
+  } catch (error) {
+    if (error instanceof HttpError) return error.status
+    return null
+  }
+}
+
+async function refreshedTokens(
+  refreshToken: string,
+): Promise<{ accessToken: string; refreshToken: string } | 'rejected' | 'unreachable'> {
+  try {
+    const next = await refreshAccessToken(refreshToken)
+    return next ?? 'rejected'
+  } catch {
+    return 'unreachable'
+  }
+}
+
+export async function ensureSavedLogin(auth: Record<string, string>): Promise<Record<string, string>> {
+  const accessToken = auth['cursorAuth/accessToken'] || ''
+  const refreshToken = auth['cursorAuth/refreshToken'] || ''
+  if (!accessToken || !refreshToken) throw new Error('That saved account has no login to switch to.')
+
+  let current = auth
+  let refreshed = false
+  const refresh = async (): Promise<void> => {
+    const next = await refreshedTokens(current['cursorAuth/refreshToken'] || '')
+    if (next === 'unreachable') throw new Error(unreachableLogin)
+    if (next === 'rejected') throw new Error(expiredLogin)
+    current = {
+      ...current,
+      'cursorAuth/accessToken': next.accessToken,
+      'cursorAuth/refreshToken': next.refreshToken,
+    }
+    refreshed = true
+  }
+
+  if (tokenExpired(accessToken)) await refresh()
+  let verdict = interpretLoginStatus(await loginStatus(current['cursorAuth/accessToken'] || ''))
+  if (verdict === 'rejected' && !refreshed) {
+    await refresh()
+    verdict = interpretLoginStatus(await loginStatus(current['cursorAuth/accessToken'] || ''))
+  }
+  if (verdict === 'rejected') throw new Error(expiredLogin)
+  if (verdict === 'unreachable') throw new Error(unreachableLogin)
+  return current
+}
+
 async function refreshAccessToken(
   refreshToken: string,
 ): Promise<{ accessToken: string; refreshToken: string } | null> {
@@ -691,6 +756,7 @@ export async function refreshUsage(accountId: string): Promise<UsageSnapshot> {
     syncLiveTokens(result.auth)
   }
   writeUsage(accountId, result.snapshot)
+  recordSpend(accountId, result.parsed.daily)
   if (result.parsed.name || result.parsed.membershipType || result.parsed.subscriptionStatus) {
     const account = readAccountRecords().find((item) => item.id === accountId)
     if (account) {

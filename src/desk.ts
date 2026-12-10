@@ -344,6 +344,20 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
     .badge.thinking { background: #7c3aed; }
     .badge.images { background: #be185d; }
     .badge.chat { background: #0369a1; }
+    #room-section { margin: 0 0 16px; }
+    #room-section[hidden] { display: none; }
+    #room { display: flex; gap: 8px; overflow-x: auto; }
+    .room-card {
+      flex: 0 0 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 12px;
+      border: 1px solid var(--vscode-panel-border, rgba(127,127,127,0.35));
+      border-radius: 12px;
+    }
+    .room-card strong { font-size: 18px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+    .room-card .pill { align-self: flex-start; }
     #others { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; align-items: stretch; }
     .error { margin: 0; color: var(--vscode-errorForeground); font-size: 13px; }
     .empty { color: var(--vscode-descriptionForeground); font-size: 13px; }
@@ -367,6 +381,10 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
   </nav>
   <div id="accounts-view">
     <section id="using" class="using"></section>
+    <section id="room-section" hidden>
+      <h3>Room left</h3>
+      <div id="room"></div>
+    </section>
     <h3>Switch to</h3>
     <div id="others"></div>
   </div>
@@ -435,6 +453,8 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
   <script nonce="${nonce}">
     const vscodeApi = acquireVsCodeApi()
     const using = document.getElementById('using')
+    const roomSection = document.getElementById('room-section')
+    const room = document.getElementById('room')
     const others = document.getElementById('others')
     const modelGrid = document.getElementById('model-board')
     const pickedRow = document.getElementById('picked-row')
@@ -695,6 +715,9 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
       }
       if (unused.length) block.append(fold('circle', 'Other models', unused.length, '', chipCloud(unused)))
       if (!models.length) block.append(el('p', 'sub', loading ? 'Loading…' : 'Models were not reported for this account.'))
+      if (account.previousSpend) {
+        block.append(el('p', 'summary', 'This period ' + (account.currentSpend || '—') + ' · Previous period ' + account.previousSpend))
+      }
       if ((account.daily || []).length) {
         block.append(el('p', 'section-label', 'Spend by day'))
         block.append(dayChart(account.daily))
@@ -1014,6 +1037,7 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
       refresh.textContent = state.busy ? 'Refreshing…' : 'Refresh'
       const current = (state.accounts || []).find((account) => account.active) || null
       const rest = (state.accounts || []).filter((account) => !account.active)
+      renderRoom(state)
       using.replaceChildren()
       if (!current) {
         using.append(el('h2', null, state.loggedIn ? (state.currentEmail || 'Signed in') : 'Not signed in'))
@@ -1059,6 +1083,25 @@ export function deskHtml(nonce: string, cspSource: string, initial: DeskState): 
         others.append(card)
       }
       renderModels(state)
+    }
+    function renderRoom(state) {
+      const cards = state.room || []
+      if (!cards.length) {
+        roomSection.hidden = true
+        room.replaceChildren()
+        return
+      }
+      roomSection.hidden = false
+      room.replaceChildren()
+      const busy = !!state.busy
+      for (const account of cards) {
+        const card = el('article', 'room-card')
+        card.append(el('span', null, account.label), el('strong', null, account.remainingLabel))
+        card.append(el('p', 'summary', (account.usedLabel || '—') + ' used'))
+        if (account.active) card.append(el('span', 'pill', 'In use'))
+        else card.append(actionButton('Switch', 'switch', account.id, true, busy))
+        room.append(card)
+      }
     }
     document.body.addEventListener('click', (event) => {
       const target = event.target

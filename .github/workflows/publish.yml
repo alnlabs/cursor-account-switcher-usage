@@ -74,6 +74,24 @@ jobs:
           npx --yes ovsx create-namespace alnlabs || echo "Namespace alnlabs already exists."
           npx --yes ovsx publish
 
+      - name: Report the Cursor gallery copy
+        env:
+          EXTENSION_ID: alnlabs.cursor-account-switcher-usage
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          listed="$(curl -fsS "https://marketplace.cursorapi.com/_apis/public/gallery/extensionquery" \
+            -H "Content-Type: application/json" \
+            -H "Accept: application/json;api-version=3.0-preview.1" \
+            -d "{\"filters\":[{\"criteria\":[{\"filterType\":7,\"value\":\"${EXTENSION_ID}\"}],\"pageNumber\":1,\"pageSize\":1}],\"flags\":914}" \
+            | node -e "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>{const body=JSON.parse(s);const versions=body.results?.[0]?.extensions?.[0]?.versions??[];const names=versions.map(item=>item.version);process.stdout.write(names.join(' ')||'none');if(!names.includes(process.argv[1]))process.exitCode=2})" \
+            "$version" || true)"
+          echo "Published ${version}. Cursor gallery versions: ${listed}."
+          if [ "${listed}" = "none" ] || ! printf '%s\n' ${listed} | grep -qx "${version}"; then
+            echo "Cursor search does not list ${version} yet. Its gallery mirrors Open VSX on a delay."
+            echo "Until it appears, install from https://open-vsx.org/extension/alnlabs/cursor-account-switcher-usage"
+          fi
+
       - name: Save the raised version
         run: |
           set -euo pipefail

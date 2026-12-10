@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { cursorStateDbPath, readCursorAuth, writeCursorAuth } from '../scripts/cursor-db.cjs'
+import { usageWithHistory } from './history.ts'
 import { accountIdFromAuth } from './jwt.ts'
 import { accountsFile, picksFile, secretFile, secretsDir, storeHome, usageDir, usageFile } from './paths.ts'
 import type { AccountList, AccountRecord, CurrentSession, UsageSnapshot } from './types.ts'
@@ -123,6 +124,17 @@ export function sessionFromAuth(auth: Record<string, string> | null, readError: 
   }
 }
 
+function decorateUsage(accountId: string, usage: UsageSnapshot | null): UsageSnapshot | null {
+  if (!usage) return null
+  const history = usageWithHistory(accountId, usage)
+  return {
+    ...usage,
+    daily: history.daily,
+    currentPeriodCents: history.currentPeriodCents,
+    previousPeriodCents: history.previousPeriodCents,
+  }
+}
+
 function withLivePlan(account: AccountRecord, auth: Record<string, string> | null): AccountRecord {
   const liveEmail = auth?.['cursorAuth/cachedEmail']?.trim().toLowerCase()
   if (!liveEmail || liveEmail !== account.email.toLowerCase()) return account
@@ -146,7 +158,7 @@ export function listAccounts(): AccountList {
   const accounts = readAccountRecords().map((account) => ({
     ...withLivePlan(account, auth),
     active: Boolean(current.email && account.email.toLowerCase() === current.email.toLowerCase()),
-    usage: readUsage(account.id),
+    usage: decorateUsage(account.id, readUsage(account.id)),
   }))
   return { accounts, current }
 }

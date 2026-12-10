@@ -2,7 +2,7 @@
   "name": "cursor-account-switcher-usage",
   "displayName": "Cursor Account Switcher and Usage",
   "publisher": "alnlabs",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "private": true,
   "description": "Save your own Cursor logins, switch between them, and see each plan period, usage, and models in one tab.",
   "license": "MIT",
@@ -87,6 +87,18 @@
         "category": "Cursor Accounts"
       }
     ],
+    "configuration": {
+      "title": "Cursor Account Switcher and Usage",
+      "properties": {
+        "cursorAccounts.usageWarningPercent": {
+          "type": "number",
+          "default": 80,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Warn when a saved account has used this percentage of its included allowance."
+        }
+      }
+    },
     "menus": {
       "editor/title": [
         {

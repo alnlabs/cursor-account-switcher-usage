@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { catalogFromPayload, choiceCountsFromEvents, dailyFromPayload, modelsFromPayload, usageFromPayloads } from './usage.ts'
+import {
+  catalogFromPayload,
+  choiceCountsFromEvents,
+  dailyFromPayload,
+  interpretLoginStatus,
+  modelsFromPayload,
+  usageFromPayloads,
+} from './usage.ts'
 
 test('current period usage wins over the monthly summary', () => {
   const parsed = usageFromPayloads({
@@ -183,4 +190,14 @@ test('daily spend is summed by local day', () => {
   assert.equal(parsed[0]?.models[1]?.model, 'chat')
   assert.equal(parsed[1]?.cents, 10)
   assert.equal(parsed[1]?.models[0]?.model, 'composer')
+})
+
+test('a saved login is rejected only when Cursor refuses it', () => {
+  assert.equal(interpretLoginStatus(200), 'ok')
+  assert.equal(interpretLoginStatus(401), 'rejected')
+  assert.equal(interpretLoginStatus(403), 'rejected')
+  assert.equal(interpretLoginStatus(404), 'rejected')
+  assert.equal(interpretLoginStatus(500), 'unreachable')
+  assert.equal(interpretLoginStatus(429), 'unreachable')
+  assert.equal(interpretLoginStatus(null), 'unreachable')
 })
