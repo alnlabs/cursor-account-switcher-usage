@@ -5,7 +5,14 @@ import { deskHtml } from './desk.ts'
 import { smartPick, type WorkAnswers } from './format.ts'
 import { toDeskState } from './present.ts'
 import { allowanceWarnings, statusLine, warningThreshold } from './alerts.ts'
-import { folderOffer, readFolderAccount, readFolderSnooze, writeFolderAccount, writeFolderSnooze } from './folders.ts'
+import {
+  folderOffer,
+  readFolderAccount,
+  readFolderSnooze,
+  signedInAccountId,
+  writeFolderAccount,
+  writeFolderSnooze,
+} from './folders.ts'
 import { rememberKeychain } from './switch.ts'
 import {
   captureCurrentAccount,
@@ -304,6 +311,7 @@ class AccountDesk {
     const account = state.accounts.find((item) => item.id === accountId && item.saved)
     if (!account) throw new Error('Save that account before switching to it.')
     if (account.active) {
+      this.rememberFolder(account.id)
       this.notice = `You are already using ${account.email}.`
       this.publish()
       return
@@ -334,8 +342,7 @@ class AccountDesk {
     replaceLiveAuth(auth)
     rememberKeychain(auth)
     noteSwitched(account.id)
-    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
-    if (folder) writeFolderAccount(folder, account.id)
+    this.rememberFolder(account.id)
     publishReloadRequest()
     await vscode.commands.executeCommand('workbench.action.reloadWindow')
   }
@@ -447,7 +454,7 @@ class AccountDesk {
     const decision = folderOffer({
       folder,
       rememberedId: folder ? readFolderAccount(folder) : null,
-      currentId: list.current.accountId,
+      currentId: signedInAccountId(list.accounts, list.current.accountId),
       snooze: folder ? readFolderSnooze(folder) : null,
       savedIds: list.accounts.map((account) => account.id),
     })
@@ -466,10 +473,20 @@ class AccountDesk {
         'Switch',
       )
       if (choice === 'Switch') await this.switchTo(account.id, true)
-      else writeFolderSnooze(folder, { rememberedId: decision.accountId, currentId: list.current.accountId || '' })
+      else {
+        writeFolderSnooze(folder, {
+          rememberedId: decision.accountId,
+          currentId: signedInAccountId(list.accounts, list.current.accountId) || '',
+        })
+      }
     } finally {
       this.offeringFolder = false
     }
+  }
+
+  private rememberFolder(accountId: string): void {
+    const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath
+    if (folder) writeFolderAccount(folder, accountId)
   }
 
   private usageWarnings() {

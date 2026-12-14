@@ -69,6 +69,16 @@ export function writeFolderSnooze(folder: string, snooze: FolderSnooze): void {
   writeFile(current)
 }
 
+export function signedInAccountId(
+  accounts: readonly { id: string; active: boolean }[],
+  liveId: string | null,
+): string | null {
+  const active = accounts.find((account) => account.active)
+  if (active) return active.id
+  if (liveId && accounts.some((account) => account.id === liveId)) return liveId
+  return liveId
+}
+
 export function folderOffer(input: {
   folder: string | null
   rememberedId: string | null
