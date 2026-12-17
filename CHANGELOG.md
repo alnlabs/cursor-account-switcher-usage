@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Patch release for a fix or other change.
+
 ## 1.1.0
 
 - The desk lists saved accounts by remaining included usage, warns when one nears its allowance, remembers the account last used in a folder, and keeps daily spend after the period resets.
