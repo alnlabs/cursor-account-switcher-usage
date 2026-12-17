@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { changelogLine, highestReleaseLevel, nextVersion, releaseLevel } from './version-bump.ts'
+import { changelogLine, highestReleaseLevel, nextVersion, pushedCommitRange, releaseLevel } from './version-bump.ts'
 
 test('a fix or an untyped commit stays a patch', () => {
   assert.equal(releaseLevel('fix: keep the current login when the handoff fails'), 'patch')
@@ -25,6 +25,14 @@ test('the highest change in a push decides the version', () => {
   )
   assert.equal(highestReleaseLevel(['feat: add rename', 'feat!: change the saved login file']), 'major')
   assert.equal(highestReleaseLevel([]), 'patch')
+})
+
+test('a missing previous commit does not ask git for that range', () => {
+  const before = 'a7dbd491f3eefb2e5ee2efc5099b0397467900e1'
+  assert.deepEqual(pushedCommitRange(before, () => false), ['-1'])
+  assert.deepEqual(pushedCommitRange(before, (sha) => sha === before), [`${before}..HEAD`])
+  assert.deepEqual(pushedCommitRange('0'.repeat(40), () => true), ['-1'])
+  assert.deepEqual(pushedCommitRange('', () => true), ['-1'])
 })
 
 test('the chosen level raises only that part of the version', () => {

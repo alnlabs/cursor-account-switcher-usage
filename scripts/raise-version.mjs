@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import { changelogLine, highestReleaseLevel, nextVersion } from '../src/version-bump.ts'
+import { changelogLine, highestReleaseLevel, nextVersion, pushedCommitRange } from '../src/version-bump.ts'
 
 const extensionId = process.env.EXTENSION_ID
 if (!extensionId) throw new Error('EXTENSION_ID is required.')
@@ -44,8 +44,18 @@ const compare = (left, right) => {
 }
 const latest = published.reduce((best, version) => (compare(version, best) > 0 ? version : best), current)
 const before = process.env.BEFORE_SHA || ''
-const range = before && !/^0+$/.test(before) ? `${before}..HEAD` : null
-const log = execFileSync('git', ['log', ...(range ? [range] : ['-1']), '--format=%B%x1e'], { encoding: 'utf8' })
+const range = pushedCommitRange(before, (sha) => {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+})
+if (range[0] === '-1' && before.trim() && !/^0+$/.test(before.trim())) {
+  console.log(`Previous commit ${before} is not in this checkout. The latest commit message decides the release level.`)
+}
+const log = execFileSync('git', ['log', ...range, '--format=%B%x1e'], { encoding: 'utf8' })
 const messages = log
   .split('\x1e')
   .map((message) => message.trim())

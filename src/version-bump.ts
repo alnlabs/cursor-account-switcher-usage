@@ -35,6 +35,12 @@ export function nextVersion(version: string, level: ReleaseLevel): string {
   return `${major}.${minor}.${patch + 1}`
 }
 
+export function pushedCommitRange(before: string | null | undefined, known: (sha: string) => boolean): string[] {
+  const sha = (before ?? '').trim()
+  if (!sha || /^0+$/.test(sha) || !known(sha)) return ['-1']
+  return [`${sha}..HEAD`]
+}
+
 export function changelogLine(level: ReleaseLevel): string {
   if (level === 'major') return 'Major release for a breaking change.'
   if (level === 'minor') return 'Minor release for a new feature.'
